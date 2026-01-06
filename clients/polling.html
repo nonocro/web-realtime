@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polling</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="scripts/theme.js" defer></script>
+    <script src="scripts/session.js" defer></script>
+</head>
+<body>
+    <nav>
+      <div class="nav-left">
+      </div>
+      <div class="nav-right">
+        <button id="theme-toggle" onclick="toggleTheme()"></button>
+        <div id="userSection"></div>
+      </div>
+    </nav>
+    <main>
+        <h1>Polling Client</h1>
+        <p>This page demonstrates a polling client that fetches data from the server at regular intervals.</p>
+
+        <section id="getTime">
+            <h2>Get Current Time</h2>
+            <button id="startButton">Start Polling</button>
+            <button id="stopButton">Stop Polling</button>
+            <div id="timeDisplay">Current Time: --:--:--</div>
+        </section>
+    </main>
+    <script type="module">
+        import { createPollingClient } from './scripts/polling.js';
+        
+        const pollingClient = createPollingClient('http://localhost:3000/time', 2000);
+        
+        document.getElementById('startButton').addEventListener('click', () => pollingClient.start());
+        document.getElementById('stopButton').addEventListener('click', () => pollingClient.stop());
+    </script>
+</body>
+</html>

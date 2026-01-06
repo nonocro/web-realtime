@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="scripts/theme.js" defer></script>
+    <script src="scripts/session.js" defer></script>
+</head>
+<body>
+    <nav>
+      <div class="nav-left">
+      </div>
+      <div class="nav-right">
+        <button id="theme-toggle" onclick="toggleTheme()"></button>
+        <div id="userSection"></div>
+      </div>
+    </nav>
+    <main>
+        <h1>Server Logs</h1>
+        <p>Real-time server activity logs.</p>
+
+        <section id="logsSection">
+            <div id="logsContainer" style="border: 1px solid var(--border); border-radius: 6px; overflow: hidden;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <thead style="background: var(--card-bg); border-bottom: 1px solid var(--border);">
+                        <tr>
+                            <th style="padding: 10px; text-align: left; border-right: 1px solid var(--border);">Timestamp</th>
+                            <th style="padding: 10px; text-align: left; border-right: 1px solid var(--border);">Level</th>
+                            <th style="padding: 10px; text-align: left;">Message</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTable">
+                        <tr>
+                            <td colspan="3" style="padding: 20px; text-align: center; color: var(--text-light);">
+                                Loading logs...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        // Check if user is logged in (protected page)
+        requireLogin();
+
+        const logsTable = document.getElementById('logsTable');
+        const lastUpdateTime = document.getElementById('lastUpdateTime');
+        let autoRefreshInterval = null;
+        let eventSource = null;
+
+        // Fetch logs from server
+        async function fetchLogs() {
+            try {
+                console.log('Fetching logs from server...');
+                const response = await fetch('http://localhost:3000/logs');
+                const data = await response.json();
+                
+                console.log('Logs fetched successfully:', data.logs?.length, 'logs');
+                displayLogs(data.logs || []);
+            } catch (error) {
+                console.error('Error fetching logs:', error);
+                logsTable.innerHTML = `
+                    <tr>
+                        <td colspan="3" style="padding: 20px; text-align: center; color: var(--text-light);">
+                            Error loading logs: ${error.message}
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Connect to SSE for real-time log updates
+        function connectToSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            console.log('Connecting to SSE endpoint: http://localhost:3000/logs/subscribe');
+            eventSource = new EventSource('http://localhost:3000/logs/subscribe');
+
+            eventSource.onopen = () => {
+                console.log('SSE Connection opened');
+            };
+
+            eventSource.onmessage = (event) => {
+                try {
+                    console.log('SSE Message received:', event.data);
+                    const logData = JSON.parse(event.data);
+                    
+                    console.log('New log received via SSE:', logData);
+                    fetchLogs();
+                } catch (error) {
+                    console.error('Error parsing SSE message:', error, event.data);
+                }
+            };
+
+            eventSource.onerror = (error) => {
+                console.error('SSE Connection error:', error);
+                eventSource.close();
+                // Reconnect after 5 seconds
+                console.log('Reconnecting in 5 seconds...');
+                setTimeout(connectToSSE, 5000);
+            };
+        }
+
+        // Display logs in table
+        function displayLogs(logs) {
+            if (logs.length === 0) {
+                logsTable.innerHTML = `
+                    <tr>
+                        <td colspan="3" style="padding: 20px; text-align: center; color: var(--text-light);">
+                            No logs available
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            logsTable.innerHTML = logs.map((log, index) => {
+                const levelColor = getLevelColor(log.level);
+                return `
+                    <tr style="border-bottom: 1px solid var(--border); ${index % 2 === 0 ? 'background: rgba(0,0,0,0.02);' : ''}">
+                        <td style="padding: 10px; border-right: 1px solid var(--border); white-space: nowrap; color: var(--text-light);">
+                            ${log.timestamp}
+                        </td>
+                        <td style="padding: 10px; border-right: 1px solid var(--border); font-weight: 600; color: ${levelColor};">
+                            ${log.level}
+                        </td>
+                        <td style="padding: 10px; word-break: break-word;">
+                            ${escapeHtml(log.message)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Get color based on log level
+        function getLevelColor(level) {
+            switch(level.toUpperCase()) {
+                case 'ERROR': return '#ef4444';
+                case 'WARN': return '#f59e0b';
+                case 'INFO': return '#3b82f6';
+                case 'DEBUG': return '#8b5cf6';
+                default: return 'var(--text)';
+            }
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // Initial fetch
+        fetchLogs();
+
+        // Auto-connect to SSE on page load
+        connectToSSE();
+    </script>
+</body>
+</html>

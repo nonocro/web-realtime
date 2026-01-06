@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Long Polling</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="scripts/theme.js" defer></script>
+    <script src="scripts/session.js" defer></script>
+</head>
+<body>
+    <nav>
+      <div class="nav-left">
+      </div>
+      <div class="nav-right">
+        <button id="theme-toggle" onclick="toggleTheme()"></button>
+        <div id="userSection"></div>
+      </div>
+    </nav>
+
+    <main>
+        <h1>Long Polling Client</h1>
+        <p>This page demonstrates a long polling client that fetches data from the server using long polling technique.</p>
+
+        <section id="getCounter">
+            <h2>Get Current Counter</h2>
+            <button id="subscribeButton">Subscribe to Counter</button>
+            <button id="unsubscribeButton">Unsubscribe from Counter</button>
+            <div id="counterDisplay">Current Counter: --</div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { createLongPollingClient } from './scripts/longpolling.js';
+        
+        const longPollingClient = createLongPollingClient('http://localhost:3000/counter/subscribe');
+        
+        document.getElementById('subscribeButton').addEventListener('click', () => longPollingClient.start());
+        document.getElementById('unsubscribeButton').addEventListener('click', () => longPollingClient.stop());
+    </script>
+</body>
+</html>
